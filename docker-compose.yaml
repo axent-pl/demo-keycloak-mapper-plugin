@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  saml-client:
+    build:
+      context: ./service-app
+      dockerfile: Dockerfile
+    container_name: saml-client
+    ports:
+      - "5000:5000"
+    depends_on:
+      - keycloak
+
+  samba-ad:
+    image: instantlinux/samba-dc:latest
+    container_name: samba-ad
+    privileged: true
+    environment:
+      - DOMAIN=EXAMPLE
+      - REALM=EXAMPLE.LOCAL
+      - DNS_FORWARDER=8.8.8.8
+      - ADMIN_PASSWORD=Passw0rd!
+    ports:
+      - "53:53"
+      - "53:53/udp"
+      - "88:88"
+      - "88:88/udp"
+      - "135:135"
+      - "137-138:137-138/udp"
+      - "139:139"
+      - "389:389"
+      - "445:445"
+      - "464:464"
+      - "464:464/udp"
+      - "636:636"
+      - "3268:3268"
+      - "3269:3269"
+    secrets:
+      - samba-admin-password
+    volumes:
+      - ./vol-samba-confd:/etc/samba/conf.d
+
+  keycloak:
+    build:
+      context: ./service-kc
+    container_name: keycloak
+    environment:
+      - KEYCLOAK_USER=admin
+      - KEYCLOAK_PASSWORD=admin
+      - JAVA_OPTS_APPEND=-Dkeycloak.profile.feature.upload_scripts=enabled -Dkeycloak.profile=preview -Dcom.sun.jndi.ldap.object.disableEndpointIdentification=true
+      - KC_LDAP_SKIP_CERT=true
+      - KEYCLOAK_IMPORT=/opt/jboss/keycloak/realm-export.json
+    ports:
+      - "8080:8080"
+    depends_on:
+      - samba-ad
+
+volumes:
+  samba-data:
+
+secrets:
+  samba-admin-password:
+    file: ./secrets/samba-admin-password
