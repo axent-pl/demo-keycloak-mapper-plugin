@@ -791,6 +791,7 @@
           "protocolMapper": "saml-role-mapping-mapper",
           "consentRequired": false,
           "config": {
+            "role.mappings.file": "/var/mapper-config/mappings.json",
             "attribute.format": "nested",
             "role.mappings": "testgroup:AAA,XXX",
             "attribute.name": "groups"
@@ -1543,14 +1544,14 @@
         "subComponents": {},
         "config": {
           "allowed-protocol-mapper-types": [
-            "oidc-address-mapper",
-            "oidc-full-name-mapper",
-            "saml-role-list-mapper",
-            "oidc-usermodel-attribute-mapper",
             "oidc-usermodel-property-mapper",
-            "oidc-sha256-pairwise-sub-mapper",
+            "saml-user-attribute-mapper",
             "saml-user-property-mapper",
-            "saml-user-attribute-mapper"
+            "oidc-address-mapper",
+            "saml-role-list-mapper",
+            "oidc-sha256-pairwise-sub-mapper",
+            "oidc-full-name-mapper",
+            "oidc-usermodel-attribute-mapper"
           ]
         }
       },
@@ -1562,14 +1563,14 @@
         "subComponents": {},
         "config": {
           "allowed-protocol-mapper-types": [
-            "oidc-usermodel-property-mapper",
-            "saml-role-list-mapper",
-            "saml-user-property-mapper",
-            "oidc-usermodel-attribute-mapper",
             "saml-user-attribute-mapper",
-            "oidc-address-mapper",
+            "saml-user-property-mapper",
             "oidc-full-name-mapper",
-            "oidc-sha256-pairwise-sub-mapper"
+            "saml-role-list-mapper",
+            "oidc-sha256-pairwise-sub-mapper",
+            "oidc-usermodel-property-mapper",
+            "oidc-usermodel-attribute-mapper",
+            "oidc-address-mapper"
           ]
         }
       },
@@ -1667,11 +1668,11 @@
                 "is.mandatory.in.ldap": [
                   "false"
                 ],
-                "read.only": [
-                  "true"
-                ],
                 "always.read.value.from.ldap": [
                   "false"
+                ],
+                "read.only": [
+                  "true"
                 ],
                 "user.model.attribute": [
                   "email"
@@ -1760,11 +1761,11 @@
                 "is.mandatory.in.ldap": [
                   "true"
                 ],
-                "always.read.value.from.ldap": [
-                  "false"
-                ],
                 "read.only": [
                   "true"
+                ],
+                "always.read.value.from.ldap": [
+                  "false"
                 ],
                 "user.model.attribute": [
                   "username"
@@ -1804,11 +1805,11 @@
           ]
         },
         "config": {
-          "fullSyncPeriod": [
-            "-1"
-          ],
           "pagination": [
             "true"
+          ],
+          "fullSyncPeriod": [
+            "-1"
           ],
           "usersDn": [
             "CN=Users,DC=example,DC=local"
@@ -1828,17 +1829,17 @@
           "enabled": [
             "true"
           ],
+          "bindCredential": [
+            "Passw0rd!"
+          ],
+          "usernameLDAPAttribute": [
+            "cn"
+          ],
           "bindDn": [
             "cn=Administrator,cn=Users,dc=example,dc=local"
           ],
           "changedSyncPeriod": [
             "-1"
-          ],
-          "usernameLDAPAttribute": [
-            "cn"
-          ],
-          "bindCredential": [
-            "Passw0rd!"
           ],
           "lastSync": [
             "1756817906"
@@ -1870,11 +1871,11 @@
           "useTruststoreSpi": [
             "ldapsOnly"
           ],
-          "trustEmail": [
-            "false"
-          ],
           "priority": [
             "0"
+          ],
+          "trustEmail": [
+            "false"
           ],
           "userObjectClasses": [
             "person, organizationalPerson, user"
@@ -1951,7 +1952,7 @@
   "supportedLocales": [],
   "authenticationFlows": [
     {
-      "id": "13de57e9-5a99-42f5-a499-994dc81d2324",
+      "id": "096ae97a-4c43-4fe6-8200-9bf00467a09f",
       "alias": "Account verification options",
       "description": "Method with which to verity the existing account",
       "providerId": "basic-flow",
@@ -1977,7 +1978,7 @@
       ]
     },
     {
-      "id": "abb81329-89c1-473c-b455-0c9f55d92fff",
+      "id": "200a5b54-953e-4218-81a9-b1a92394b2bf",
       "alias": "Authentication Options",
       "description": "Authentication options.",
       "providerId": "basic-flow",
@@ -2011,7 +2012,7 @@
       ]
     },
     {
-      "id": "d7621c9f-007c-4149-a5b8-351c65a01ba4",
+      "id": "cdd269b6-9be3-4875-82f9-6fb038b28ffe",
       "alias": "Browser - Conditional OTP",
       "description": "Flow to determine if the OTP is required for the authentication",
       "providerId": "basic-flow",
@@ -2037,7 +2038,7 @@
       ]
     },
     {
-      "id": "4aaef341-5373-494b-97e1-1e06666743d5",
+      "id": "8304c01b-868c-4bc7-bd5c-d20112663bf8",
       "alias": "Direct Grant - Conditional OTP",
       "description": "Flow to determine if the OTP is required for the authentication",
       "providerId": "basic-flow",
@@ -2063,7 +2064,7 @@
       ]
     },
     {
-      "id": "55a09adc-2721-410e-bc0b-784960773523",
+      "id": "1b3a7e05-78db-4b89-8f32-548b251a1cff",
       "alias": "First broker login - Conditional OTP",
       "description": "Flow to determine if the OTP is required for the authentication",
       "providerId": "basic-flow",
@@ -2089,7 +2090,7 @@
       ]
     },
     {
-      "id": "32278876-a48f-45f7-addd-7017725756bd",
+      "id": "16017ba1-0f42-4e9d-a319-c278a4d4ade8",
       "alias": "Handle Existing Account",
       "description": "Handle what to do if there is existing account with same email/username like authenticated identity provider",
       "providerId": "basic-flow",
@@ -2115,7 +2116,7 @@
       ]
     },
     {
-      "id": "2646df24-0816-4032-8f4f-1f44bd3b863e",
+      "id": "c455f672-a9e3-4724-af5e-06c8b03f165a",
       "alias": "Reset - Conditional OTP",
       "description": "Flow to determine if the OTP should be reset or not. Set to REQUIRED to force.",
       "providerId": "basic-flow",
@@ -2141,7 +2142,7 @@
       ]
     },
     {
-      "id": "43ec404b-48da-4957-9cee-8fe11eadf4a5",
+      "id": "94ad06cc-0e1c-48be-82b1-abdb683c6131",
       "alias": "User creation or linking",
       "description": "Flow for the existing/non-existing user alternatives",
       "providerId": "basic-flow",
@@ -2168,7 +2169,7 @@
       ]
     },
     {
-      "id": "45a5179e-af44-413a-bd49-295de89ca71d",
+      "id": "678c249a-25da-40f0-b595-6b8c0163a3ab",
       "alias": "Verify Existing Account by Re-authentication",
       "description": "Reauthentication of existing account",
       "providerId": "basic-flow",
@@ -2194,7 +2195,7 @@
       ]
     },
     {
-      "id": "2b304d39-fa9b-4ca3-bd3d-a7f6a89be9ed",
+      "id": "0e746f68-c375-4fc7-95e3-d1a4bf4ed5aa",
       "alias": "browser",
       "description": "browser based authentication",
       "providerId": "basic-flow",
@@ -2236,7 +2237,7 @@
       ]
     },
     {
-      "id": "08759e69-dcc7-4b04-af65-2ebbb2015dbe",
+      "id": "f65ab7ba-0d9a-4472-9872-98600d5c4f8b",
       "alias": "clients",
       "description": "Base authentication for clients",
       "providerId": "client-flow",
@@ -2278,7 +2279,7 @@
       ]
     },
     {
-      "id": "65469c69-f86d-428d-a419-c4c314bfd929",
+      "id": "df778f01-ca89-4c3f-b3a3-d8e48d89e7ce",
       "alias": "direct grant",
       "description": "OpenID Connect Resource Owner Grant",
       "providerId": "basic-flow",
@@ -2312,7 +2313,7 @@
       ]
     },
     {
-      "id": "419fe89a-302c-4c0a-96d9-7ba0ebc91f78",
+      "id": "6b159e86-4b01-4c81-bec6-2af9273a489c",
       "alias": "docker auth",
       "description": "Used by Docker clients to authenticate against the IDP",
       "providerId": "basic-flow",
@@ -2330,7 +2331,7 @@
       ]
     },
     {
-      "id": "2bea6760-36f1-4565-b723-0561ddac5d09",
+      "id": "d3274f12-2eb5-4cf5-b6ba-788f8cbb8861",
       "alias": "first broker login",
       "description": "Actions taken after first broker login with identity provider account, which is not yet linked to any Keycloak account",
       "providerId": "basic-flow",
@@ -2357,7 +2358,7 @@
       ]
     },
     {
-      "id": "706f7e0d-822c-4163-8aa8-8e3664deb817",
+      "id": "907a26df-974c-43c8-bd5a-03cc8332f7ab",
       "alias": "forms",
       "description": "Username, password, otp and other auth forms.",
       "providerId": "basic-flow",
@@ -2383,7 +2384,7 @@
       ]
     },
     {
-      "id": "e2d7ff1d-cc27-4c06-a978-6fdbbcbe6834",
+      "id": "ebf10757-51c9-4adf-9d5a-95130c5cd61a",
       "alias": "http challenge",
       "description": "An authentication flow based on challenge-response HTTP Authentication Schemes",
       "providerId": "basic-flow",
@@ -2409,7 +2410,7 @@
       ]
     },
     {
-      "id": "21a52703-0200-4694-93de-66e275546d3c",
+      "id": "84fc3d4c-2881-43f5-8c15-2360a49b7b24",
       "alias": "registration",
       "description": "registration flow",
       "providerId": "basic-flow",
@@ -2428,7 +2429,7 @@
       ]
     },
     {
-      "id": "1a0050aa-8601-4d97-82e7-a39e27cd89a8",
+      "id": "50fc8b52-dbdd-4ba5-8214-c8a031050403",
       "alias": "registration form",
       "description": "registration form",
       "providerId": "form-flow",
@@ -2470,7 +2471,7 @@
       ]
     },
     {
-      "id": "e27cf0c3-51a2-40e7-9864-e34af8fb22a3",
+      "id": "97018444-6ac0-4c6f-b982-ca1d78799b4a",
       "alias": "reset credentials",
       "description": "Reset credentials for a user if they forgot their password or something",
       "providerId": "basic-flow",
@@ -2512,7 +2513,7 @@
       ]
     },
     {
-      "id": "17002a2e-98fa-40f4-ac91-c0301a33ed68",
+      "id": "f702b73f-3b58-4dd3-8da9-54284825f6c4",
       "alias": "saml ecp",
       "description": "SAML ECP Profile Authentication Flow",
       "providerId": "basic-flow",
@@ -2532,14 +2533,14 @@
   ],
   "authenticatorConfig": [
     {
-      "id": "e7146b6e-093f-4b17-8179-9ad5b7bf19d3",
+      "id": "a06e6aa5-0475-4200-b651-8cc32ed6dd83",
       "alias": "create unique user config",
       "config": {
         "require.password.update.after.registration": "false"
       }
     },
     {
-      "id": "76e742b3-ebca-4dca-9015-a4c3ce2d237e",
+      "id": "4b76fb0c-7434-4f00-996f-f47cd3223146",
       "alias": "review profile config",
       "config": {
         "update.profile.on.first.login": "missing"

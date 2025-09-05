@@ -20,6 +20,7 @@ services:
       - REALM=EXAMPLE.LOCAL
       - DNS_FORWARDER=8.8.8.8
       - ADMIN_PASSWORD=Passw0rd!
+      - ADMIN_PW=Passw0rd!
     ports:
       - "53:53"
       - "53:53/udp"
@@ -40,6 +41,28 @@ services:
     volumes:
       - ./vol-samba-confd:/etc/samba/conf.d
 
+  samba-ad-provisioner:
+    image: instantlinux/samba-dc:latest
+    container_name: samba-ad-provisioner
+    depends_on:
+      - samba-ad
+    restart: "no"
+    entrypoint: ["/bin/sh","-c"]
+    command:
+    - |
+      set -eu
+      echo "started"
+      until samba-tool user list -H ldap://samba-ad -U"Administrator%Passw0rd!" >/dev/null 2>&1; do
+        sleep 2
+      done
+      samba-tool user create testuser Passw0rd!           -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+      samba-tool group add testgroup                      -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+      samba-tool group addmembers testgroup testuser      -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+      samba-tool group add testgroup2                     -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+      samba-tool group addmembers testgroup2 testuser     -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+      samba-tool user list --full-dn                      -H ldap://samba-ad -U"Administrator%Passw0rd!" || true
+
+
   keycloak:
     build:
       context: ./service-kc
@@ -54,6 +77,8 @@ services:
       - "8080:8080"
     depends_on:
       - samba-ad
+    volumes:
+      - ./vol-mapper-config:/var/mapper-config
 
 volumes:
   samba-data:

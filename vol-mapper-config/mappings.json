@@ -1,0 +1,12 @@
+{
+    "GroupMapping": [
+        {
+            "src": "testgroup",
+            "dst": [
+                "GROUPA",
+                "GROUPB",
+                "GROUPC"
+            ]
+        }
+    ]
+}

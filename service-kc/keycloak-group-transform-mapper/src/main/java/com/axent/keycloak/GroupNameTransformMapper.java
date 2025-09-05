@@ -15,15 +15,22 @@ import org.keycloak.protocol.saml.mappers.SAMLAttributeStatementMapper;
 import org.keycloak.provider.ProviderConfigProperty;
 import org.keycloak.provider.ProviderConfigurationBuilder;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper implements SAMLAttributeStatementMapper {
 
     private static final Logger LOG = Logger.getLogger(GroupNameTransformMapper.class);
 
     public static final String PROVIDER_ID = "saml-role-mapping-mapper";
-    private static final String CONF_ROLE_MAPPINGS = "role.mappings";
+
+    private static final String CONF_ROLE_MAPPINGS = "role.mappings"; // inline text fallback
+    private static final String CONF_ROLE_MAPPINGS_FILE = "role.mappings.file";
     private static final String CONF_ATTRIBUTE_NAME = "attribute.name";
     private static final String CONF_ATTRIBUTE_FORMAT = "attribute.format";
     private static final String DEFAULT_ATTRIBUTE_NAME = "groups";
@@ -41,18 +48,30 @@ public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper impleme
 
     @Override
     public String getHelpText() {
-        return "Maps user groups to other groups based on provied mappings. "
-             + "Format (one per line): LEFT_GROUP:RIGHT_GROUP_1,RIGHT_GROUP_2";
+        return "Maps user groups to other groups based on provided mappings. "
+             + "Preferred: point to a JSON file via 'role.mappings.file' with format "
+             + "{\"GroupMapping\":[{\"src\":\"GROUPX\",\"dst\":[\"GROUPA\",\"GROUPB\"]}]}. "
+             + "Fallback: paste mappings as lines: LEFT_GROUP:RIGHT_A,RIGHT_B";
     }
 
     @Override
     public List<ProviderConfigProperty> getConfigProperties() {
         ProviderConfigurationBuilder b = ProviderConfigurationBuilder.create();
 
+        // NEW: file-based mappings
+        b.property()
+            .name(CONF_ROLE_MAPPINGS_FILE)
+            .label("Role mappings file (JSON)")
+            .helpText("Absolute path to a JSON file like: {\"GroupMapping\":[{\"src\":\"GROUPX\",\"dst\":[\"GROUPA\",\"GROUPB\"]}]}")
+            .type(ProviderConfigProperty.STRING_TYPE)
+            .add();
+
+        // Legacy / fallback text-based mappings
         b.property()
             .name(CONF_ROLE_MAPPINGS)
-            .label("Role mappings")
-            .helpText("Paste mappings in the form:\nROLEX:ROLE_A,ROLE_B\nROLEY:ROLE_A,ROLE_C")
+            .label("Role mappings (inline fallback)")
+            .helpText("Fallback if no file is provided or file cannot be read.\n"
+                    + "Format (one per line): ROLEX:ROLE_A,ROLE_B")
             .type(ProviderConfigProperty.TEXT_TYPE)
             .add();
 
@@ -64,12 +83,12 @@ public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper impleme
             .add();
 
         b.property()
-        .name(CONF_ATTRIBUTE_FORMAT)
-        .label("SAML attribute format")
-        .helpText("Use nested for one attribute with many values and flat for many attributes with one value.")
-        .type(ProviderConfigProperty.LIST_TYPE)
-        .options(List.of(NESTED_ATTRIBUTE_FORMAT, "flat"))
-        .add();
+            .name(CONF_ATTRIBUTE_FORMAT)
+            .label("SAML attribute format")
+            .helpText("Use 'nested' for one attribute with many values, or 'flat' for many attributes with one value.")
+            .type(ProviderConfigProperty.LIST_TYPE)
+            .options(List.of(NESTED_ATTRIBUTE_FORMAT, "flat"))
+            .add();
 
         return b.build();
     }
@@ -82,20 +101,32 @@ public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper impleme
                                             AuthenticatedClientSessionModel clientSession) {
         UserModel user = userSession.getUser();
 
-        // 1) Parse mappings from config
-        String mappingsText = mappingModel.getConfig() != null ? mappingModel.getConfig().get(CONF_ROLE_MAPPINGS) : null;
-        Map<String, List<String>> mappings = parseRoleMappings(mappingsText);
+        // 1) Load mappings (file first, fallback to inline text)
+        Map<String, List<String>> mappings = Collections.emptyMap();
+        if (mappingModel.getConfig() != null) {
+            String mappingsFile = mappingModel.getConfig().get(CONF_ROLE_MAPPINGS_FILE);
+            mappings = loadRoleMappingsFromFile(mappingsFile);
+
+            if (mappings.isEmpty()) {
+                String mappingsText = mappingModel.getConfig().get(CONF_ROLE_MAPPINGS);
+                mappings = parseRoleMappings(mappingsText);
+            }
+        }
+
+        if (mappings.isEmpty()) {
+            LOG.debug("No role mappings configured (file or inline). Using identity group mapping.");
+        }
 
         // 2) Gather user groups
         Set<String> userGroupNames = user.getGroupsStream()
             .map(GroupModel::getName)
             .collect(Collectors.toSet());
 
-        // 3) For each user group that appears on the left side, collect mapped groups (right side) or else add the original group
+        // 3) Map groups
         Set<String> mappedRoles = new LinkedHashSet<>();
         for (String groupName : userGroupNames) {
             List<String> rhs = mappings.get(groupName);
-            if (rhs != null) {
+            if (rhs != null && !rhs.isEmpty()) {
                 mappedRoles.addAll(rhs);
             } else {
                 mappedRoles.add(groupName);
@@ -112,7 +143,8 @@ public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper impleme
                 .filter(s -> s != null && !s.trim().isEmpty())
                 .orElse(NESTED_ATTRIBUTE_FORMAT);
 
-        if (attributeFormat == NESTED_ATTRIBUTE_FORMAT) {
+
+        if (NESTED_ATTRIBUTE_FORMAT.equals(attributeFormat)) {
             AttributeType attr = new AttributeType(attributeName);
             attr.setNameFormat("urn:oasis:names:tc:SAML:2.0:attrname-format:basic");
             for (String value : mappedRoles) {
@@ -169,6 +201,67 @@ public class GroupNameTransformMapper extends AbstractSAMLProtocolMapper impleme
             map.put(left, rights);
         }
         return map;
+    }
+
+    /**
+     * Loads mappings from a JSON file:
+     * {
+     *   "GroupMapping": [
+     *     { "src": "GROUPX", "dst": ["GROUPA","GROUPB"] }
+     *   ]
+     * }
+     */
+    private Map<String, List<String>> loadRoleMappingsFromFile(String path) {
+        Map<String, List<String>> map = new HashMap<>();
+        if (path == null || path.trim().isEmpty()) {
+            return map;
+        }
+
+        File f = new File(path.trim());
+        if (!f.exists() || !f.isFile()) {
+            LOG.warnf("Role mappings file does not exist or is not a file: %s", path);
+            return map;
+        }
+
+        ObjectMapper om = new ObjectMapper();
+        try {
+            GroupMappingRoot root = om.readValue(f, GroupMappingRoot.class);
+            if (root == null || root.GroupMapping == null) {
+                LOG.warnf("Role mappings file has no 'GroupMapping' array: %s", path);
+                return map;
+            }
+            for (GroupMappingEntry e : root.GroupMapping) {
+                if (e == null) continue;
+                String src = safeTrim(e.src);
+                List<String> dst = e.dst != null
+                        ? e.dst.stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isEmpty()).distinct().collect(Collectors.toList())
+                        : Collections.emptyList();
+                if (src == null || src.isEmpty() || dst.isEmpty()) {
+                    LOG.warnf("Skipping invalid GroupMapping entry in %s: src=%s, dst=%s", path, e != null ? e.src : null, e != null ? e.dst : null);
+                    continue;
+                }
+                map.put(src, dst);
+            }
+        } catch (IOException ex) {
+            LOG.errorf(ex, "Failed to load role mappings from file: %s", path);
+            return Collections.emptyMap();
+        }
+        return map;
+    }
+
+    private static String safeTrim(String s) {
+        return s == null ? null : s.trim();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class GroupMappingRoot {
+        public List<GroupMappingEntry> GroupMapping;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class GroupMappingEntry {
+        public String src;
+        public List<String> dst;
     }
 
     @Override
